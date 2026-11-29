@@ -1,0 +1,11 @@
+# Fitxers pujats (fotos i vídeos): mai s'executen com a codi
+Options -Indexes -ExecCGI
+RemoveHandler .php .phtml .phar .php5 .php7 .php8 .cgi .pl .py
+RemoveType .php .phtml .phar
+<FilesMatch "\.(?i:php\d?|phtml|phar|cgi|pl|py|sh|htaccess)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'"
+</IfModule>

@@ -266,6 +266,69 @@
     if (inp.value) run();
   });
 
+
+  // Exercicis: foto o vídeo des del mòbil (càmera o galeria) amb vista prèvia
+  var mform = document.querySelector('form[data-media-form]');
+  if (mform) {
+    var inputs = Array.prototype.slice.call(mform.querySelectorAll('[data-media-input]'));
+    var prev = mform.querySelector('[data-media-preview]'), box = mform.querySelector('[data-media-preview-box]');
+    var info = mform.querySelector('[data-media-preview-info]'), errEl = mform.querySelector('[data-media-error]');
+    var maxBytes = parseInt(mform.getAttribute('data-max-bytes'), 10) || 0;
+    var human = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.0', '') + ' MB' : Math.round(b / 1024) + ' KB'; };
+    var showErr = function (m) { errEl.textContent = m || ''; errEl.hidden = !m; };
+    var clearAll = function () {
+      inputs.forEach(function (i) { i.value = ''; i.disabled = false; });
+      prev.hidden = true; box.innerHTML = ''; showErr('');
+    };
+    var setFile = function (input, file) {
+      try { var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; return true; } catch (e) { return false; }
+    };
+    var render = function (input) {
+      var f = input.files && input.files[0];
+      if (!f) { return; }
+      box.innerHTML = '';
+      var url = URL.createObjectURL(f);
+      var el = document.createElement(f.type.indexOf('video') === 0 ? 'video' : 'img');
+      el.src = url; if (el.tagName === 'VIDEO') { el.controls = true; el.playsInline = true; el.preload = 'metadata'; }
+      box.appendChild(el);
+      info.textContent = (f.type.indexOf('video') === 0 ? 'Vídeo' : 'Foto') + ' · ' + human(f.size);
+      prev.hidden = false;
+      if (maxBytes && f.size > maxBytes) {
+        showErr('Aquest fitxer fa ' + human(f.size) + ' i el servidor només accepta fins a ' + human(maxBytes) + '. Prova amb un vídeo més curt o un enllaç de YouTube.');
+      } else { showErr(''); }
+    };
+    // Redueix les fotos grans (les del mòbil fan diversos MB) a 1600 px en JPG
+    var shrink = function (file, done) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 900 * 1024 || !window.createImageBitmap) { done(file); return; }
+      createImageBitmap(file).then(function (bmp) {
+        var max = 1600, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        var c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        c.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) { done(file); return; }
+          done(new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+        }, 'image/jpeg', 0.85);
+      }).catch(function () { done(file); });
+    };
+    inputs.forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        // només un dels tres camps s'envia
+        inputs.forEach(function (o) { if (o !== inp) { o.value = ''; o.disabled = !!f; } });
+        if (!f) { clearAll(); return; }
+        var rm = mform.querySelector('[data-remove-media]'); if (rm) rm.checked = false;
+        shrink(f, function (nf) { if (nf !== f) setFile(inp, nf); render(inp); });
+      });
+    });
+    mform.querySelector('[data-media-clear]').addEventListener('click', clearAll);
+    mform.addEventListener('submit', function (ev) {
+      var f = inputs.map(function (i) { return i.files && i.files[0]; }).filter(Boolean)[0];
+      if (f && maxBytes && f.size > maxBytes) { ev.preventDefault(); showErr(errEl.textContent || 'El fitxer és massa gran.'); errEl.scrollIntoView({ block: 'center' }); return; }
+      inputs.forEach(function (i) { if (!(i.files && i.files[0])) i.disabled = true; });
+      var b = mform.querySelector('[data-media-submit]'); if (b && f) { b.disabled = true; b.lastChild.textContent = ' Pujant…'; }
+    });
+  }
+
   // Formulari d'usuari: camps segons el rol
   var rolePanels = document.querySelectorAll('[data-role-panel]');
   document.querySelectorAll('input[data-role]').forEach(function (r) {

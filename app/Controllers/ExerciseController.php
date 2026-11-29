@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Gate;
+use App\Core\Upload;
 use App\Core\HttpException;
 use App\Repositories\ActivityLog;
 use App\Repositories\ExerciseRepository;
@@ -33,7 +34,7 @@ final class ExerciseController extends Controller
             'pageTitle' => $ex['name'],
             'activeNav' => 'exercises',
             'ex'        => $ex,
-            'media'     => ExerciseRepository::media($ex['media_url']),
+            'media'     => ExerciseRepository::media($ex),
             'usage'     => ExerciseRepository::usageCount($id),
             'canManage' => Gate::allows('exercises.manage'),
         ]);
@@ -47,9 +48,14 @@ final class ExerciseController extends Controller
     public function store(): void
     {
         [$d, $errors] = ExerciseRepository::validate($_POST);
+        [$path, $upErr] = $errors ? [null, null] : Upload::media($_FILES['media_file'] ?? null, 'exercicis');
+        if ($upErr) {
+            $errors[] = $upErr;
+        }
         if ($errors) {
             $this->fail($errors, '/exercicis/nou');
         }
+        $d['media_path'] = $path;
         $id = ExerciseRepository::create($d);
         ActivityLog::add('exercise', 'Ha creat l\'exercici «' . $d['name'] . '»');
         forget_input();
@@ -64,10 +70,22 @@ final class ExerciseController extends Controller
 
     public function update(int $id): void
     {
-        $this->findOr404($id);
+        $ex = $this->findOr404($id);
         [$d, $errors] = ExerciseRepository::validate($_POST);
+        [$path, $upErr] = $errors ? [null, null] : Upload::media($_FILES['media_file'] ?? null, 'exercicis');
+        if ($upErr) {
+            $errors[] = $upErr;
+        }
         if ($errors) {
             $this->fail($errors, '/exercicis/' . $id . '/editar');
+        }
+        $d['media_path'] = $ex['media_path'] ?? null;
+        if ($d['category'] === null) {
+            $d['category'] = $ex['category']; // el formulari ja no la demana: es conserva
+        }
+        if ($path || !empty($_POST['remove_media'])) {
+            Upload::delete($d['media_path']);
+            $d['media_path'] = $path;
         }
         ExerciseRepository::update($id, $d);
         forget_input();
@@ -79,6 +97,7 @@ final class ExerciseController extends Controller
     {
         $ex = $this->findOr404($id);
         ExerciseRepository::delete($id);
+        Upload::delete($ex['media_path'] ?? null);
         ActivityLog::add('exercise', 'Ha eliminat l\'exercici «' . $ex['name'] . '»');
         flash('success', 'Exercici eliminat.');
         redirect('/exercicis');

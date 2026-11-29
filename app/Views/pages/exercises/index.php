@@ -9,7 +9,7 @@ $self = url('/exercicis', array_filter(['q' => $q, 'categoria' => $cat, 'preferi
     <?php if ($cat): ?><input type="hidden" name="categoria" value="<?= e($cat) ?>"><?php endif; ?>
     <?php if ($fav): ?><input type="hidden" name="preferits" value="1"><?php endif; ?>
     <label class="visually-hidden" for="ex-search">Cerca exercicis</label>
-    <?= icon('search', 'icon icon-sm inline-search-icon') ?><input id="ex-search" type="search" name="q" data-filter=".ex-card" autocomplete="off" value="<?= e($q) ?>" placeholder="Cerca per nom o objectiu…" maxlength="80">
+    <?= icon('search', 'icon icon-sm inline-search-icon') ?><input id="ex-search" type="search" name="q" data-filter=".ex-card" autocomplete="off" value="<?= e($q) ?>" placeholder="Cerca un exercici…" maxlength="80">
   </form>
   <div class="head-actions">
     <a class="btn<?= $fav ? ' btn-on' : '' ?>" href="<?= e(url('/exercicis', array_filter(['q' => $q, 'categoria' => $cat, 'preferits' => $fav ? '' : '1']))) ?>" aria-pressed="<?= $fav ? 'true' : 'false' ?>"><?= icon('star', 'icon icon-sm') ?> Preferits</a>
@@ -19,12 +19,6 @@ $self = url('/exercicis', array_filter(['q' => $q, 'categoria' => $cat, 'preferi
   </div>
 </div>
 
-<nav class="filter-chips" aria-label="Categories">
-  <a class="chip<?= $cat === '' ? ' is-active' : '' ?>" href="<?= e(url('/exercicis', $base)) ?>">Totes</a>
-  <?php foreach (Ex::CATEGORIES as $key => [$label, $tone]): ?>
-    <a class="chip<?= $cat === $key ? ' is-active' : '' ?>" href="<?= e(url('/exercicis', $base + ['categoria' => $key])) ?>"><i class="dot dot-<?= $tone ?>"></i><?= e($label) ?></a>
-  <?php endforeach; ?>
-</nav>
 
 <?php if (!$exercises): ?>
   <section class="panel">
@@ -32,18 +26,14 @@ $self = url('/exercicis', array_filter(['q' => $q, 'categoria' => $cat, 'preferi
   </section>
 <?php else: ?>
   <div class="ex-grid">
-    <?php foreach ($exercises as $x): [$catLabel, $tone] = Ex::CATEGORIES[$x['category']]; ?>
+    <?php foreach ($exercises as $x): $c = Ex::cat($x['category']); $m = Ex::media($x);
+        $thumb = $m ? ($m['type'] === 'image' ? $m['src'] : ($m['thumb'] ?? null)) : null; ?>
       <article class="ex-card">
         <a class="ex-card-link" href="<?= e(url('/exercicis/' . (int)$x['id'])) ?>">
-          <span class="ex-cat tone-<?= $tone ?>"><?= e($catLabel) ?></span>
+          <?php if ($thumb): ?><span class="ex-thumb" style="background-image: url('<?= e($thumb) ?>')"><?= $m['type'] === 'youtube' ? icon('video') : '' ?></span>
+          <?php elseif ($m && $m['type'] === 'video'): ?><span class="ex-thumb ex-thumb-video"><video src="<?= e($m['src']) ?>#t=0.5" muted preload="metadata" playsinline></video><?= icon('video') ?></span><?php endif; ?>
+          <?php if ($c): ?><span class="ex-cat tone-<?= $c[1] ?>"><?= e($c[0]) ?></span><?php endif; ?>
           <h2 class="ex-name"><?= e($x['name']) ?></h2>
-          <?php if ($x['objective']): ?><p class="ex-obj"><?= e($x['objective']) ?></p><?php endif; ?>
-          <span class="ex-meta">
-            <?php if ($x['duration_min']): ?><span><?= icon('clock', 'icon icon-xs') ?> <?= (int)$x['duration_min'] ?> min</span><?php endif; ?>
-            <span class="diff diff-<?= (int)$x['difficulty'] ?>" title="Dificultat"><i></i><i></i><i></i> <?= e(Ex::DIFFICULTY[(int)$x['difficulty']] ?? '') ?></span>
-            <?php if ($x['recommended_age']): ?><span><?= icon('users', 'icon icon-xs') ?> <?= e($x['recommended_age']) ?></span><?php endif; ?>
-            <?php if ($x['media_url']): ?><span title="Té imatge o vídeo"><?= icon('flag', 'icon icon-xs') ?> Multimèdia</span><?php endif; ?>
-          </span>
         </a>
         <form method="post" action="<?= e(url('/exercicis/' . (int)$x['id'] . '/preferit')) ?>" class="ex-fav">
           <?= csrf_field() ?>

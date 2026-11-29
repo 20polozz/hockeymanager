@@ -961,6 +961,27 @@ a.sidebar-user .sidebar-user-cog { color: #8ea0c2; }
 .away-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; font-size: .9rem; }
 .away-note .icon { flex-shrink: 0; margin-top: 2px; color: var(--red); }
 
+
+/* Exercicis: foto o vídeo */
+.media-field { display: grid; gap: 10px; }
+.media-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.media-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 10px 6px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: .86rem; text-align: center; cursor: pointer; }
+.media-btn:hover { border-color: var(--primary); color: var(--primary); background: #f5f8ff; }
+.media-btn .icon { width: 26px; height: 26px; }
+.media-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.media-btn input:disabled { pointer-events: none; }
+.media-btn:has(input:disabled) { opacity: .5; }
+.media-preview, .media-current { display: grid; gap: 8px; }
+.media-preview img, .media-preview video, .media-current img, .media-current video { width: 100%; max-height: 360px; object-fit: contain; background: #0f172a; border-radius: 12px; }
+.media-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.media-link-box summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.media-link-box input { margin-top: 8px; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; }
+.error-text { color: var(--red); font-weight: 600; margin: 0; }
+.ex-thumb { display: block; margin: -18px -18px 10px; overflow: hidden; height: 140px; background: #0f172a center / cover no-repeat; border-radius: 14px 14px 0 0; position: relative; }
+.ex-thumb .icon { position: absolute; right: 10px; bottom: 10px; color: #fff; width: 22px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.ex-thumb-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-panel video { display: block; width: 100%; max-height: 70vh; background: #000; }
+
 /* Botó paperera */
 .btn-trash { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid #fecaca; background: #fff; color: var(--red); cursor: pointer; transition: background .15s, color .15s, transform .1s; }
 .btn-trash:hover { background: var(--red); border-color: var(--red); color: #fff; }

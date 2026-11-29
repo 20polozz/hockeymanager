@@ -20,6 +20,12 @@ final class ExerciseRepository
     ];
     public const DIFFICULTY = [1 => 'Fàcil', 2 => 'Mitjana', 3 => 'Difícil'];
 
+    /** [etiqueta, color] de la categoria (o null si no en té). */
+    public static function cat(?string $category): ?array
+    {
+        return $category !== null && isset(self::CATEGORIES[$category]) ? self::CATEGORIES[$category] : null;
+    }
+
     /**
      * @return array<int,array<string,mixed>>
      */
@@ -41,7 +47,7 @@ final class ExerciseRepository
             $where[] = 'f.user_id IS NOT NULL';
         }
         return Database::all(
-            'SELECT e.id, e.name, e.category, e.objective, e.difficulty, e.duration_min, e.recommended_age, e.media_url,
+            'SELECT e.id, e.name, e.category, e.objective, e.difficulty, e.duration_min, e.recommended_age, e.media_url, e.media_path,
                     (f.user_id IS NOT NULL) AS favorite
              FROM exercises e
              LEFT JOIN exercise_favorites f ON f.exercise_id = e.id AND f.user_id = ?
@@ -69,7 +75,7 @@ final class ExerciseRepository
      */
     public static function all(): array
     {
-        return Database::all('SELECT id, name, category, duration_min FROM exercises ORDER BY category, name');
+        return Database::all('SELECT id, name, category, duration_min FROM exercises ORDER BY category IS NULL, category, name');
     }
 
     /**
@@ -78,10 +84,8 @@ final class ExerciseRepository
     public static function create(array $d): int
     {
         Database::query(
-            'INSERT INTO exercises (name, category, description, objective, difficulty, duration_min, material, media_url, recommended_age, created_by, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$d['name'], $d['category'], $d['description'] ?: null, $d['objective'] ?: null, $d['difficulty'], $d['duration_min'],
-             $d['material'] ?: null, $d['media_url'] ?: null, $d['recommended_age'] ?: null, Auth::id() ?: null, date('Y-m-d H:i:s')]
+            'INSERT INTO exercises (name, category, media_url, media_path, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$d['name'], $d['category'] ?: null, $d['media_url'] ?: null, $d['media_path'] ?: null, Auth::id() ?: null, date('Y-m-d H:i:s')]
         );
         return (int)Database::pdo()->lastInsertId();
     }
@@ -92,10 +96,8 @@ final class ExerciseRepository
     public static function update(int $id, array $d): void
     {
         Database::query(
-            'UPDATE exercises SET name = ?, category = ?, description = ?, objective = ?, difficulty = ?, duration_min = ?,
-                    material = ?, media_url = ?, recommended_age = ?, updated_at = ? WHERE id = ?',
-            [$d['name'], $d['category'], $d['description'] ?: null, $d['objective'] ?: null, $d['difficulty'], $d['duration_min'],
-             $d['material'] ?: null, $d['media_url'] ?: null, $d['recommended_age'] ?: null, date('Y-m-d H:i:s'), $id]
+            'UPDATE exercises SET name = ?, category = ?, media_url = ?, media_path = ?, updated_at = ? WHERE id = ?',
+            [$d['name'], $d['category'] ?: null, $d['media_url'] ?: null, $d['media_path'] ?: null, date('Y-m-d H:i:s'), $id]
         );
     }
 
@@ -124,32 +126,23 @@ final class ExerciseRepository
      * @param array<string,mixed> $in
      * @return array{0:array<string,mixed>,1:array<int,string>}
      */
+    /** Valida el formulari simplificat: nom obligatori; categoria i foto/vídeo opcionals. */
     public static function validate(array $in): array
     {
-        $dur = trim((string)($in['duration_min'] ?? ''));
         $d = [
-            'name'            => trim((string)($in['name'] ?? '')),
-            'category'        => (string)($in['category'] ?? ''),
-            'description'     => mb_substr(trim((string)($in['description'] ?? '')), 0, 5000),
-            'objective'       => mb_substr(trim((string)($in['objective'] ?? '')), 0, 255),
-            'difficulty'      => max(1, min(3, (int)($in['difficulty'] ?? 2))),
-            'duration_min'    => ctype_digit($dur) ? (int)$dur : null,
-            'material'        => mb_substr(trim((string)($in['material'] ?? '')), 0, 255),
-            'media_url'       => trim((string)($in['media_url'] ?? '')),
-            'recommended_age' => mb_substr(trim((string)($in['recommended_age'] ?? '')), 0, 60),
+            'name'      => trim((string)($in['name'] ?? '')),
+            'category'  => array_key_exists('category', $in) ? (string)$in['category'] : null,
+            'media_url' => trim((string)($in['media_url'] ?? '')),
         ];
         $errors = [];
         if (mb_strlen($d['name']) < 2 || mb_strlen($d['name']) > 120) {
             $errors[] = 'El nom ha de tenir entre 2 i 120 caràcters.';
         }
-        if (!isset(self::CATEGORIES[$d['category']])) {
-            $errors[] = 'Tria una categoria.';
-        }
-        if ($dur !== '' && ($d['duration_min'] === null || $d['duration_min'] < 1 || $d['duration_min'] > 240)) {
-            $errors[] = 'La durada ha de ser un nombre de minuts entre 1 i 240.';
+        if ($d['category'] !== null && $d['category'] !== '' && !isset(self::CATEGORIES[$d['category']])) {
+            $d['category'] = '';
         }
         if ($d['media_url'] !== '' && (!filter_var($d['media_url'], FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $d['media_url']) || strlen($d['media_url']) > 500)) {
-            $errors[] = 'L\'enllaç de la imatge o el vídeo ha de començar per https://';
+            $errors[] = 'L\'enllaç del vídeo ha de començar per https://';
         }
         return [$d, $errors];
     }
@@ -158,13 +151,18 @@ final class ExerciseRepository
      * Com mostrar l'enllaç multimèdia: ['type' => 'youtube'|'image'|'link', 'src' => ...].
      * @return array{type:string,src:string}|null
      */
-    public static function media(?string $url): ?array
+    /** Foto o vídeo de l'exercici: primer el fitxer pujat, si no l'enllaç. */
+    public static function media(array $ex): ?array
     {
+        if (!empty($ex['media_path'])) {
+            return ['type' => \App\Core\Upload::isVideo($ex['media_path']) ? 'video' : 'image', 'src' => url($ex['media_path'])];
+        }
+        $url = $ex['media_url'] ?? null;
         if (!$url) {
             return null;
         }
         if (preg_match('#^https://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|shorts/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})#', $url, $m)) {
-            return ['type' => 'youtube', 'src' => 'https://www.youtube-nocookie.com/embed/' . $m[1]];
+            return ['type' => 'youtube', 'src' => 'https://www.youtube-nocookie.com/embed/' . $m[1], 'thumb' => 'https://i.ytimg.com/vi/' . $m[1] . '/hqdefault.jpg'];
         }
         if (preg_match('#\.(?:jpe?g|png|gif|webp)(?:\?.*)?$#i', $url)) {
             return ['type' => 'image', 'src' => $url];

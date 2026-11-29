@@ -28,7 +28,7 @@ $action = url('/entrenaments/' . (int)$s['id'] . '/exercicis');
       <?= component('empty_state', ['icon' => 'cone', 'text' => 'Encara no hi ha exercicis. Afegeix-ne des de la biblioteca.']) ?>
     <?php else: ?>
       <ol class="plan">
-        <?php foreach ($items as $i => $it): [$catLabel, $tone] = Ex::CATEGORIES[$it['category']]; $mins = $it['duration_min'] ?? $it['default_minutes']; ?>
+        <?php foreach ($items as $i => $it): [$catLabel, $tone] = Ex::cat($it['category']) ?? ['Sense categoria', 'muted']; $mins = $it['duration_min'] ?? $it['default_minutes']; ?>
           <li class="plan-item" id="item-<?= (int)$it['id'] ?>">
             <span class="plan-num"><?= $i + 1 ?></span>
             <div class="plan-body">
@@ -75,7 +75,7 @@ $action = url('/entrenaments/' . (int)$s['id'] . '/exercicis');
           <select name="exercise_id" required>
             <option value="">Tria de la biblioteca…</option>
             <?php $lastCat = null; foreach ($library as $x):
-                if ($x['category'] !== $lastCat) { if ($lastCat !== null) { echo '</optgroup>'; } echo '<optgroup label="' . e(Ex::CATEGORIES[$x['category']][0]) . '">'; $lastCat = $x['category']; } ?>
+                if (($x['category'] ?? '-') !== $lastCat) { if ($lastCat !== null) { echo '</optgroup>'; } echo '<optgroup label="' . e((Ex::cat($x['category']) ?? ['Sense categoria'])[0]) . '">'; $lastCat = $x['category'] ?? '-'; } ?>
               <option value="<?= (int)$x['id'] ?>"><?= e($x['name']) ?><?= $x['duration_min'] ? ' (' . (int)$x['duration_min'] . ' min)' : '' ?></option>
             <?php endforeach; if ($lastCat !== null) { echo '</optgroup>'; } ?>
           </select></label>
