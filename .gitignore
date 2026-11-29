@@ -6,3 +6,7 @@ config.php
 Thumbs.db
 *.log
 *.sql
+
+# Fotos i vídeos pujats pels usuaris
+uploads/*
+!uploads/.htaccess
