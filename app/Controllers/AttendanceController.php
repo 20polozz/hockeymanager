@@ -46,6 +46,33 @@ final class AttendanceController extends Controller
         ]);
     }
 
+    /** Tots els entrenaments ja passats, agrupats per mes. */
+    public function past(): void
+    {
+        $now = new \DateTime();
+        $pending = (string)($_GET['estat'] ?? '') === 'pendents';
+        $trainings = EventRepository::trainings(
+            team_filter_ids(),
+            (clone $now)->modify('-1 year')->format('Y-m-d 00:00:00'),
+            $now->format('Y-m-d 00:00:00')
+        );
+        $months = [];
+        foreach ($trainings as $t) {
+            if ($pending && (int)$t['marked'] > 0) {
+                continue;
+            }
+            $months[substr((string)$t['starts_at'], 0, 7)][] = $t;
+        }
+        $this->view('pages/attendance/past', [
+            'pageTitle' => 'Entrenaments passats',
+            'activeNav' => 'attendance',
+            'teams'     => TeamScope::teams(),
+            'team'      => team_filter(),
+            'months'    => $months,
+            'pending'   => $pending,
+        ]);
+    }
+
     /** Pantalla per passar llista (pensada per al mòbil). */
     public function take(int $eventId): void
     {

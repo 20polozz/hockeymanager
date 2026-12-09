@@ -56,6 +56,7 @@ $router->post('/calendari/{id}/eliminar', 'CalendarController@destroy', ['can' =
 
 // Assistència
 $router->get('/assistencia', 'AttendanceController@index', ['can' => 'attendance.view']);
+$router->get('/assistencia/passats', 'AttendanceController@past', ['can' => 'attendance.view']);
 $router->get('/assistencia/estadistiques', 'AttendanceController@stats', ['can' => 'attendance.view']);
 $router->get('/assistencia/{id}', 'AttendanceController@take', ['can' => 'attendance.manage']);
 $router->post('/assistencia/{id}', 'AttendanceController@save', ['can' => 'attendance.manage']);
