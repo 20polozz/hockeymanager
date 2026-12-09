@@ -1,5 +1,5 @@
 <?php
-/** @var array $teams @var int $team @var array $today @var array $upcoming */
+/** @var array $teams @var int $team @var array $today @var array $upcoming @var array $past */
 $row = function (array $t): string {
     $marked = (int)$t['marked'];
     ob_start(); ?>
@@ -57,11 +57,21 @@ $row = function (array $t): string {
   <?php endif; ?>
 </section>
 
-<section class="panel">
-  <?= component('panel_head', ['title' => 'Pròxims entrenaments', 'href' => url('/calendari', ['vista' => 'setmana'] + ($team ? ['equip' => $team] : [])), 'linkText' => 'Calendari']) ?>
+<div class="dash-grid">
+  <section class="panel">
+    <?= component('panel_head', ['title' => 'Entrenaments recents', 'href' => url('/calendari/nou', ['tipus' => 'entrenament'] + ($team ? ['equip' => $team] : [])), 'linkText' => 'Nou entrenament']) ?>
+    <?php if ($past): ?>
+      <ul class="session-list"><?php foreach ($past as $t) { echo $row($t); } ?></ul>
+    <?php else: ?>
+      <?= component('empty_state', ['icon' => 'checklist', 'text' => 'No hi ha entrenaments les últimes setmanes. Crea\'ls al calendari (pots fer que es repeteixin cada setmana).']) ?>
+    <?php endif; ?>
+  </section>
+  <section class="panel">
+    <?= component('panel_head', ['title' => 'Pròxims entrenaments', 'href' => url('/calendari', ['vista' => 'setmana'] + ($team ? ['equip' => $team] : [])), 'linkText' => 'Calendari']) ?>
     <?php if ($upcoming): ?>
       <ul class="session-list"><?php foreach ($upcoming as $t) { echo $row($t); } ?></ul>
     <?php else: ?>
       <?= component('empty_state', ['icon' => 'calendar', 'text' => 'No hi ha entrenaments programats els pròxims dies.']) ?>
     <?php endif; ?>
   </section>
+</div>
