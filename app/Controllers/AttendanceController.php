@@ -17,11 +17,10 @@ final class AttendanceController extends Controller
         $now = new \DateTime();
         $trainings = EventRepository::trainings(
             team_filter_ids(),
-            (clone $now)->modify('-35 days')->format('Y-m-d 00:00:00'),
+            (clone $now)->format('Y-m-d 00:00:00'),
             (clone $now)->modify('+8 days')->format('Y-m-d 00:00:00')
         );
         $upcoming = [];
-        $past = [];
         $today = [];
         $todayKey = $now->format('Y-m-d');
         foreach ($trainings as $t) {
@@ -30,9 +29,8 @@ final class AttendanceController extends Controller
                 $today[] = $t;
             } elseif ($day > $todayKey) {
                 $upcoming[] = $t;
-            } else {
-                $past[] = $t;
             }
+            // Els entrenaments ja passats no surten: així la pantalla queda neta
         }
         usort($today, static function ($a, $b) { return strcmp((string)$a['starts_at'], (string)$b['starts_at']); });
         $this->view('pages/attendance/index', [
@@ -42,7 +40,6 @@ final class AttendanceController extends Controller
             'team'      => team_filter(),
             'today'     => $today,
             'upcoming'  => array_reverse($upcoming),
-            'past'      => $past,
         ]);
     }
 
