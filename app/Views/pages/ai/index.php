@@ -1,50 +1,107 @@
 <?php
 /** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items */
 use App\Services\DeepSeek;
+
+$examples = [
+    'Afegeix un camp de número de samarreta a les jugadores',
+    'Posa el logo del club a la pantalla d\'inici de sessió',
+    'Canvia el color principal de l\'app a vermell',
+    'Al Dashboard, mostra els aniversaris del mes',
+];
+$applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicada'));
 ?>
 <div class="ai-page">
-  <p class="ai-intro muted">Explica amb les teves paraules què vols afegir, canviar o treure de la pàgina. L'assistent (DeepSeek) et proposarà els canvis, els revises i només s'apliquen si prems <strong>Aplica</strong>. Qualsevol canvi es pot desfer.</p>
-
-  <?php if (!$configured): ?>
-    <section class="panel ai-setup">
-      <?= component('panel_head', ['title' => 'Connecta DeepSeek']) ?>
-      <ol class="ai-steps">
-        <li>Entra a <a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a> i crea un compte.</li>
-        <li>A <strong>Top up</strong>, afegeix-hi saldo (amb 2–5 € en tens per a molts canvis).</li>
-        <li>A <strong>API keys</strong>, crea una clau nova i copia-la (comença per <code>sk-</code>).</li>
-        <li>Enganxa-la aquí sota i desa.</li>
-      </ol>
-      <?= App\Core\View::partial('pages/ai/_key', ['model' => $model]) ?>
-    </section>
-  <?php else: ?>
-    <section class="panel ai-ask">
-      <form class="form" method="post" action="<?= e(url('/ia/peticio')) ?>" data-ai-ask>
-        <?= csrf_field() ?>
-        <label class="field"><span>Què vols que faci?</span>
-          <textarea name="prompt" rows="4" maxlength="6000" required placeholder="Ex.: Afegeix a la fitxa de cada jugadora un camp per al número de samarreta i mostra'l a la llista de jugadores."></textarea></label>
-        <div class="ai-ask-foot">
-          <button class="btn btn-primary" type="submit"><?= icon('send', 'icon icon-sm') ?> Envia</button>
-          <span class="muted small">Pot trigar un minut.</span>
+  <div class="ai-main">
+    <section class="ai-hero">
+      <div class="ai-hero-head">
+        <span class="ai-hero-icon"><?= icon('sparkles', 'icon') ?></span>
+        <div>
+          <h2>Què vols canviar de l'app?</h2>
+          <p>Explica-ho amb les teves paraules. L'assistent et prepara els canvis i tu decideixes si s'apliquen.</p>
         </div>
-      </form>
+      </div>
+
+      <?php if ($configured): ?>
+        <form class="ai-compose" method="post" action="<?= e(url('/ia/peticio')) ?>" data-ai-ask>
+          <?= csrf_field() ?>
+          <textarea name="prompt" rows="3" maxlength="6000" required aria-label="Què vols que faci l'assistent?"
+                    placeholder="Ex.: Afegeix a la fitxa de cada jugadora un camp per al número de samarreta i mostra'l a la llista."></textarea>
+          <div class="ai-compose-foot">
+            <span class="ai-compose-hint"><?= icon('clock', 'icon icon-sm') ?> Pot trigar un minut</span>
+            <button class="btn ai-send" type="submit"><?= icon('send', 'icon icon-sm') ?> Envia</button>
+          </div>
+        </form>
+        <div class="ai-examples" aria-label="Idees">
+          <?php foreach ($examples as $ex): ?>
+            <button type="button" class="ai-example" data-ai-example="<?= e($ex) ?>"><?= e($ex) ?></button>
+          <?php endforeach; ?>
+        </div>
+      <?php else: ?>
+        <div class="ai-hero-setup">
+          <p><strong>Primer connecta DeepSeek.</strong> Necessites una clau d'API (el pas a pas és aquí al costat).</p>
+        </div>
+      <?php endif; ?>
       <div class="ai-progress" data-ai-progress hidden role="status" aria-live="polite"></div>
     </section>
-  <?php endif; ?>
 
-  <div class="ai-list" data-ai-list>
-    <?php foreach ($items as $item): ?>
-      <?= App\Core\View::partial('pages/ai/_item', ['item' => $item]) ?>
-    <?php endforeach; ?>
+    <section class="ai-history">
+      <div class="ai-history-head">
+        <h3>Historial</h3>
+        <?php if ($items): ?><span class="muted small"><?= count($items) ?> petici<?= count($items) === 1 ? 'ó' : 'ons' ?> · <?= $applied ?> aplicad<?= $applied === 1 ? 'a' : 'es' ?></span><?php endif; ?>
+      </div>
+      <div class="ai-list" data-ai-list>
+        <?php foreach ($items as $item): ?>
+          <?= App\Core\View::partial('pages/ai/_item', ['item' => $item]) ?>
+        <?php endforeach; ?>
+      </div>
+      <?php if (!$items): ?>
+        <div class="ai-empty" data-ai-empty>
+          <?= icon('sparkles', 'icon') ?>
+          <p>Encara no has demanat res.<br><span class="muted">Les teves peticions i els canvis apareixeran aquí.</span></p>
+        </div>
+      <?php endif; ?>
+    </section>
   </div>
 
-  <?php if ($configured): ?>
-    <details class="panel ai-settings">
-      <summary><?= icon('settings', 'icon icon-sm') ?> Configuració de DeepSeek <span class="muted small">· clau <?= e($keyHint) ?> · <?= e(DeepSeek::MODELS[$model]) ?></span></summary>
-      <?php if ($fromConfig): ?>
-        <p class="muted small">La clau està posada a <code>config.php</code>.</p>
+  <aside class="ai-side">
+    <section class="panel ai-how">
+      <h3>Com funciona</h3>
+      <ol class="ai-how-steps">
+        <li><span>1</span><div><strong>Demana-ho</strong><p>Escriu què vols afegir, canviar o treure.</p></div></li>
+        <li><span>2</span><div><strong>Revisa la proposta</strong><p>T'explica què canviarà. Si no és això, corregeix-lo.</p></div></li>
+        <li><span>3</span><div><strong>Aplica o desfés</strong><p>No es toca res fins que prems Aplica, i tot es pot desfer.</p></div></li>
+      </ol>
+    </section>
+
+    <section class="panel ai-config">
+      <div class="ai-config-head">
+        <h3>DeepSeek</h3>
+        <?php if ($configured): ?>
+          <span class="ai-pill is-ok"><span class="dot"></span> Connectat</span>
+        <?php else: ?>
+          <span class="ai-pill"><span class="dot"></span> Sense connectar</span>
+        <?php endif; ?>
+      </div>
+      <?php if ($configured): ?>
+        <dl class="ai-config-info">
+          <div><dt>Clau</dt><dd><code><?= e($keyHint) ?></code><?= $fromConfig ? ' <span class="muted small">(config.php)</span>' : '' ?></dd></div>
+          <div><dt>Model</dt><dd><?= e(trim(explode('(', DeepSeek::MODELS[$model])[0])) ?></dd></div>
+        </dl>
+        <details class="ai-config-edit">
+          <summary>Canvia la clau o el model</summary>
+          <?= App\Core\View::partial('pages/ai/_key', ['model' => $model, 'canDelete' => !$fromConfig]) ?>
+        </details>
+      <?php else: ?>
+        <ol class="ai-steps">
+          <li>Entra a <a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a> i crea un compte.</li>
+          <li>A <strong>Top up</strong>, afegeix-hi saldo (amb 2–5 € en tens per a molts canvis).</li>
+          <li>A <strong>API keys</strong>, crea una clau i copia-la (comença per <code>sk-</code>).</li>
+          <li>Enganxa-la aquí i desa.</li>
+        </ol>
+        <?= App\Core\View::partial('pages/ai/_key', ['model' => $model]) ?>
       <?php endif; ?>
-      <?= App\Core\View::partial('pages/ai/_key', ['model' => $model, 'canDelete' => !$fromConfig]) ?>
-      <p class="muted small">Si mai un canvi trenca la pàgina i no pots entrar, obre <code>/rescat.php</code>: desfà l'últim canvi de l'assistent amb la clau d'instal·lació de <code>config.php</code>.</p>
-    </details>
-  <?php endif; ?>
+    </section>
+
+    <p class="ai-rescue"><?= icon('shield-check', 'icon icon-sm') ?><span>Si mai un canvi trenca la web i no pots entrar, obre <code>/rescat.php</code> per desfer l'últim canvi.</span></p>
+  </aside>
 </div>

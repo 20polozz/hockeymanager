@@ -414,6 +414,13 @@
     });
   });
 
+  // Assistent IA: les idees omplen el quadre de text
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-ai-example]');
+    if (!b) return;
+    var ta = document.querySelector('.ai-compose textarea');
+    if (ta) { ta.value = b.getAttribute('data-ai-example'); ta.focus(); }
+  });
   // Assistent IA: pas 1 (tria fitxers) i pas 2 (proposta), amb el progrés a la vista
   document.addEventListener('submit', function (ev) {
     var form = ev.target.closest && ev.target.closest('form[data-ai-ask]');
@@ -446,6 +453,7 @@
         var tmp = document.createElement('div'); tmp.innerHTML = r.html;
         var card = tmp.firstElementChild;
         if (list && card) { list.prepend(card); card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        var empty = document.querySelector('[data-ai-empty]'); if (empty) empty.remove();
         var old = form.closest('.ai-item'); if (old) old.remove();
         progress.hidden = true; form.reset(); busy(false);
       });

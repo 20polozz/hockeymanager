@@ -13,5 +13,5 @@ return [
     ['key' => 'profile',    'label' => 'El meu perfil',  'path' => '/perfil',        'icon' => 'user',      'can' => 'players.own'],
     ['key' => 'teams',      'label' => 'Equips',         'path' => '/equips',        'icon' => 'shield',    'can' => 'teams.view'],
     ['key' => 'users',      'label' => 'Usuaris',        'path' => '/usuaris',       'icon' => 'lock',      'can' => 'users.manage'],
-    ['key' => 'ai',         'label' => 'Assistent IA',   'path' => '/ia',            'icon' => 'star',      'can' => 'ai.use'],
+    ['key' => 'ai',         'label' => 'Assistent IA',   'path' => '/ia',            'icon' => 'sparkles',      'can' => 'ai.use'],
 ];

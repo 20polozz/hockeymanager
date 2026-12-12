@@ -8,12 +8,12 @@ $id = (int)$item['id'];
 ?>
 <article class="panel ai-item is-<?= e($status) ?>" id="ia-<?= $id ?>">
   <header class="ai-item-head">
+    <p class="ai-prompt"><?= nl2br(e((string)$item['prompt'])) ?></p>
     <span class="ai-badge is-<?= e($status) ?>"><?= e($labels[$status] ?? $status) ?></span>
-    <span class="muted small"><?= e(ago((string)$item['created_at'])) ?></span>
   </header>
-  <p class="ai-prompt"><?= nl2br(e((string)$item['prompt'])) ?></p>
+  <p class="ai-when muted small"><?= e(ago((string)$item['created_at'])) ?></p>
   <?php if (!empty($item['summary'])): ?>
-    <div class="ai-summary"><?= icon('info', 'icon icon-sm') ?><p><?= nl2br(e((string)$item['summary'])) ?></p></div>
+    <div class="ai-summary"><span class="ai-summary-icon"><?= icon('sparkles', 'icon icon-sm') ?></span><p><?= nl2br(e((string)$item['summary'])) ?></p></div>
   <?php endif; ?>
   <?php if ($status === 'error' && !empty($item['errors'])): ?>
     <div class="alert alert-error small"><?= nl2br(e((string)$item['errors'])) ?></div>
@@ -44,7 +44,7 @@ $id = (int)$item['id'];
     <?php endif; ?>
     <?php if ($status === 'aplicada'): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/desfes')) ?>"><?= csrf_field() ?>
-        <button class="btn" type="submit"><?= icon('arrow-right', 'icon icon-sm flip') ?> Desfés</button></form>
+        <button class="btn" type="submit"><?= icon('undo', 'icon icon-sm') ?> Desfés</button></form>
     <?php endif; ?>
     <?php if (in_array($status, ['proposta', 'error', 'resposta'], true)): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/descarta')) ?>"><?= csrf_field() ?>
