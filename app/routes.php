@@ -93,6 +93,15 @@ $router->post('/usuaris/{id}/estat', 'UserController@toggle', ['can' => 'users.m
 
 
 // Configuració del compte
+// Assistent IA (només admin)
+$router->get('/ia', 'AiController@index', ['can' => 'ai.use']);
+$router->post('/ia/clau', 'AiController@saveKey', ['can' => 'ai.use']);
+$router->post('/ia/peticio', 'AiController@ask', ['can' => 'ai.use']);
+$router->post('/ia/{id}/proposa', 'AiController@propose', ['can' => 'ai.use']);
+$router->post('/ia/{id}/aplica', 'AiController@apply', ['can' => 'ai.use']);
+$router->post('/ia/{id}/desfes', 'AiController@revert', ['can' => 'ai.use']);
+$router->post('/ia/{id}/descarta', 'AiController@discard', ['can' => 'ai.use']);
+
 $router->get('/configuracio', 'SettingsController@index', ['can' => 'settings.view']);
 $router->post('/configuracio/contrasenya', 'SettingsController@updatePassword', ['can' => 'settings.view']);
 

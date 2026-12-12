@@ -414,6 +414,44 @@
     });
   });
 
+  // Assistent IA: pas 1 (tria fitxers) i pas 2 (proposta), amb el progrés a la vista
+  document.addEventListener('submit', function (ev) {
+    var form = ev.target.closest && ev.target.closest('form[data-ai-ask]');
+    if (!form) return;
+    ev.preventDefault();
+    if (form.classList.contains('is-busy')) return;
+    var list = document.querySelector('[data-ai-list]');
+    var progress = document.querySelector('[data-ai-progress]');
+    if (!progress || form.closest('.ai-item')) {
+      progress = document.createElement('div'); progress.className = 'ai-progress';
+      form.after(progress);
+    }
+    var btns = form.querySelectorAll('button'); var csrf = form.querySelector('[name=_csrf]').value;
+    var busy = function (on) { form.classList.toggle('is-busy', on); btns.forEach(function (b) { b.disabled = on; }); };
+    var say = function (html, cls) { progress.hidden = false; progress.className = 'ai-progress' + (cls ? ' ' + cls : ''); progress.innerHTML = html; };
+    var esc = function (t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+    var post = function (url, body) {
+      return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { throw new Error('El servidor no ha respost bé (' + r.status + '). Torna-ho a provar.'); }); })
+        .then(function (d) { if (!d.ok) throw new Error(d.error || 'Error desconegut'); return d; });
+    };
+    busy(true);
+    say('<span class="ai-spinner"></span> L\'assistent està llegint la petició…');
+    var base = form.getAttribute('action');
+    post(base, new FormData(form)).then(function (d) {
+      if (d.question) { say(esc(d.question), 'is-question'); busy(false); return; }
+      say('<span class="ai-spinner"></span> Escrivint la proposta… <span class="muted small">(revisant ' + d.files.length + ' fitxer' + (d.files.length === 1 ? '' : 's') + ', pot trigar un minut)</span>');
+      var fd = new FormData(); fd.append('_csrf', csrf);
+      return post(base.replace(/\/peticio$/, '/' + d.id + '/proposa'), fd).then(function (r) {
+        var tmp = document.createElement('div'); tmp.innerHTML = r.html;
+        var card = tmp.firstElementChild;
+        if (list && card) { list.prepend(card); card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        var old = form.closest('.ai-item'); if (old) old.remove();
+        progress.hidden = true; form.reset(); busy(false);
+      });
+    }).catch(function (err) { say(esc(err.message), 'is-error'); busy(false); });
+  });
+
   // Els missatges d'èxit desapareixen sols
   setTimeout(function () {
     document.querySelectorAll('.alert-success').forEach(function (a) { a.remove(); });

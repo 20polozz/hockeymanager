@@ -31,4 +31,7 @@ return [
     // Clau necessària per fer la PRIMERA instal·lació (crear el coordinador).
     // Un cop hi ha usuaris, l'instal·lador només el pot fer servir un coordinador.
     'install_key' => '',
+
+    // Assistent IA (opcional). També es pot posar la clau des de la pantalla «Assistent IA».
+    // 'deepseek' => ['api_key' => 'sk-...', 'model' => 'deepseek-chat'],
 ];

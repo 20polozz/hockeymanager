@@ -38,4 +38,5 @@ return [
     'users.manage'      => $coord,
     'settings.view'     => $all,
     'system.install'    => $admin,
+    'ai.use'            => $admin,
 ];
