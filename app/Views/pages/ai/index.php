@@ -2,12 +2,6 @@
 /** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items */
 use App\Services\DeepSeek;
 
-$examples = [
-    'Afegeix un camp de número de samarreta a les jugadores',
-    'Posa el logo del club a la pantalla d\'inici de sessió',
-    'Canvia el color principal de l\'app a vermell',
-    'Al Dashboard, mostra els aniversaris del mes',
-];
 $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicada'));
 ?>
 <div class="ai-page">
@@ -31,11 +25,6 @@ $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicad
             <button class="btn ai-send" type="submit"><?= icon('send', 'icon icon-sm') ?> Envia</button>
           </div>
         </form>
-        <div class="ai-examples" aria-label="Idees">
-          <?php foreach ($examples as $ex): ?>
-            <button type="button" class="ai-example" data-ai-example="<?= e($ex) ?>"><?= e($ex) ?></button>
-          <?php endforeach; ?>
-        </div>
       <?php else: ?>
         <div class="ai-hero-setup">
           <p><strong>Primer connecta DeepSeek.</strong> Necessites una clau d'API (el pas a pas és aquí al costat).</p>
