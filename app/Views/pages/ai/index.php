@@ -1,5 +1,5 @@
 <?php
-/** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items */
+/** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items @var array|null $balance */
 use App\Services\DeepSeek;
 
 $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicada'));
@@ -72,8 +72,18 @@ $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicad
         <?php endif; ?>
       </div>
       <?php if ($configured): ?>
+        <?php if ($balance): ?>
+          <div class="ai-balance<?= !$balance['available'] ? ' is-empty' : '' ?>">
+            <span class="ai-balance-label">Saldo disponible</span>
+            <strong><?= e($balance['amount']) ?> <small><?= e($balance['currency'] === 'USD' ? '$' : ($balance['currency'] === 'CNY' ? '¥' : $balance['currency'])) ?></small></strong>
+            <?php if (!$balance['available']): ?><span class="small">Sense saldo: afegeix-ne a <a href="https://platform.deepseek.com/top_up" target="_blank" rel="noopener">DeepSeek</a></span><?php endif; ?>
+          </div>
+        <?php endif; ?>
         <dl class="ai-config-info">
           <div><dt>Clau</dt><dd><code><?= e($keyHint) ?></code><?= $fromConfig ? ' <span class="muted small">(config.php)</span>' : '' ?></dd></div>
+          <?php $spent = array_sum(array_map(static fn($i) => (int)($i['tokens'] ?? 0), $items)); if ($spent > 0): ?>
+            <div><dt>Gastat (historial)</dt><dd><?= e(number_format($spent, 0, ',', '.')) ?> tokens</dd></div>
+          <?php endif; ?>
           <div><dt>Model</dt><dd><?= e(trim(explode('(', DeepSeek::MODELS[$model])[0])) ?></dd></div>
         </dl>
         <details class="ai-config-edit">

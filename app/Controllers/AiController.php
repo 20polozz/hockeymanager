@@ -27,6 +27,7 @@ final class AiController extends Controller
             'fromConfig' => DeepSeek::keyFromConfig(),
             'keyHint'    => DeepSeek::keyHint(),
             'model'      => DeepSeek::model(),
+            'balance'    => DeepSeek::balance(),
             'items'      => Database::all("SELECT * FROM ai_changes WHERE status <> 'pensant' ORDER BY id DESC LIMIT 30"),
         ]);
     }
@@ -72,8 +73,8 @@ final class AiController extends Controller
                 return ['question' => $plan['question']];
             }
             Database::query(
-                "INSERT INTO ai_changes (user_id, prompt, files, status, created_at) VALUES (?, ?, ?, 'pensant', ?)",
-                [Auth::id(), $prompt, json_encode($plan['files']), date('Y-m-d H:i:s')]
+                "INSERT INTO ai_changes (user_id, prompt, files, tokens, status, created_at) VALUES (?, ?, ?, ?, 'pensant', ?)",
+                [Auth::id(), $prompt, json_encode($plan['files']), DeepSeek::$tokens, date('Y-m-d H:i:s')]
             );
             return ['id' => (int)Database::pdo()->lastInsertId(), 'files' => $plan['files']];
         });
@@ -95,8 +96,8 @@ final class AiController extends Controller
             }
             $status = $res['errors'] ? 'error' : ($res['computed'] ? 'proposta' : 'resposta');
             Database::query(
-                'UPDATE ai_changes SET summary = ?, changes = ?, errors = ?, status = ? WHERE id = ?',
-                [$res['summary'], json_encode($res['changes'], JSON_UNESCAPED_UNICODE), $res['errors'] ? implode("\n", $res['errors']) : null, $status, $id]
+                'UPDATE ai_changes SET summary = ?, changes = ?, errors = ?, status = ?, tokens = tokens + ? WHERE id = ?',
+                [$res['summary'], json_encode($res['changes'], JSON_UNESCAPED_UNICODE), $res['errors'] ? implode("\n", $res['errors']) : null, $status, DeepSeek::$tokens, $id]
             );
             return ['html' => View::partial('pages/ai/_item', ['item' => $this->find($id)])];
         });

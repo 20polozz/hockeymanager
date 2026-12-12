@@ -11,7 +11,7 @@ $id = (int)$item['id'];
     <p class="ai-prompt"><?= nl2br(e((string)$item['prompt'])) ?></p>
     <span class="ai-badge is-<?= e($status) ?>"><?= e($labels[$status] ?? $status) ?></span>
   </header>
-  <p class="ai-when muted small"><?= e(ago((string)$item['created_at'])) ?></p>
+  <p class="ai-when muted small"><?= e(ago((string)$item['created_at'])) ?><?php if ((int)($item['tokens'] ?? 0) > 0): ?> · <?= e(number_format((int)$item['tokens'], 0, ',', '.')) ?> tokens<?php endif; ?></p>
   <?php if (!empty($item['summary'])): ?>
     <div class="ai-summary"><span class="ai-summary-icon"><?= icon('sparkles', 'icon icon-sm') ?></span><p><?= nl2br(e((string)$item['summary'])) ?></p></div>
   <?php endif; ?>
