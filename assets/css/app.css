@@ -1252,6 +1252,11 @@ form[data-live] button:disabled { opacity: .4; }
 .ai-diff code { display: block; border: 0; border-radius: 0; font-size: 1em; padding: 8px 10px; white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ai-del { background: #fef2f2; color: #991b1b; }
 .ai-add { background: #f0fdf4; color: #14532d; }
+.ai-error { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.ai-error p { margin: 0; }
+.ai-error details { margin-top: 8px; }
+.ai-error summary { cursor: pointer; font-size: .8rem; color: #991b1b; }
+.ai-error details p { margin-top: 6px; overflow-wrap: anywhere; opacity: .85; }
 .ai-effects { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
 .ai-effects li { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; }
 .ai-effects li .icon { flex: none; margin-top: 2px; color: #16a34a; }

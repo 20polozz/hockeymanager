@@ -16,14 +16,19 @@ $id = (int)$item['id'];
   <?php if (!empty($item['summary'])): ?>
     <div class="ai-summary"><span class="ai-summary-icon"><?= icon('sparkles', 'icon icon-sm') ?></span><p><?= nl2br(e((string)$item['summary'])) ?></p></div>
   <?php endif; ?>
-  <?php if ($status === 'error' && !empty($item['errors'])): ?>
-    <div class="alert alert-error small"><?= nl2br(e((string)$item['errors'])) ?></div>
+  <?php if ($status === 'error'): ?>
+    <div class="ai-error">
+      <p><strong>L'assistent no ho ha pogut preparar bé</strong> i no s'ha canviat res. Torna-ho a enviar o explica-ho d'una altra manera aquí sota.</p>
+      <?php if (!empty($item['errors'])): ?>
+        <details><summary>Detalls tècnics</summary><p class="small"><?= nl2br(e((string)$item['errors'])) ?></p></details>
+      <?php endif; ?>
+    </div>
   <?php endif; ?>
 
-  <?php if ($data || $files): ?>
+  <?php if (($data || $files) && $status !== 'error'): ?>
     <ul class="ai-effects">
       <?php foreach ($data as $op): ?>
-        <li><?= icon('check', 'icon icon-sm') ?><span><?= e((string)($op['description'] ?: 'Canvi de dades')) ?><?php if (isset($op['rows'])): ?> <em><?= (int)$op['rows'] === 1 ? '1 registre' : e(number_format((int)$op['rows'], 0, ',', '.')) . ' registres' ?></em><?php endif; ?></span></li>
+        <li><?= icon('check', 'icon icon-sm') ?><span><?= e((string)($op['description'] ?: 'Canvi de dades')) ?><?php if (isset($op['rows']) && $status !== 'error'): ?> <em><?= (int)$op['rows'] === 1 ? '1 registre' : e(number_format((int)$op['rows'], 0, ',', '.')) . ' registres' ?></em><?php endif; ?></span></li>
       <?php endforeach; ?>
       <?php if ($files): ?>
         <li><?= icon('settings', 'icon icon-sm') ?><span>Canvia com es veu o funciona l'app<?= count($files) > 1 ? ' (' . count($files) . ' parts)' : '' ?></span></li>
@@ -39,6 +44,11 @@ $id = (int)$item['id'];
     <?php if ($status === 'aplicada'): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/desfes')) ?>"><?= csrf_field() ?>
         <button class="btn ai-undo" type="submit"><?= icon('undo', 'icon icon-sm') ?> Desfés</button></form>
+    <?php endif; ?>
+    <?php if ($status === 'error'): ?>
+      <form method="post" action="<?= e(url('/ia/peticio')) ?>" data-ai-ask><?= csrf_field() ?>
+        <input type="hidden" name="prompt" value="<?= e((string)$item['prompt']) ?>">
+        <button class="btn btn-primary" type="submit"><?= icon('send', 'icon icon-sm') ?> Torna-ho a provar</button></form>
     <?php endif; ?>
     <?php if (in_array($status, ['proposta', 'error', 'resposta'], true)): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/descarta')) ?>"><?= csrf_field() ?>

@@ -58,7 +58,7 @@ final class DataAssistant
     {
         $out = '';
         foreach (array_slice($queries, 0, 5) as $q) {
-            $sql = trim(rtrim(trim((string)$q), ';'));
+            $sql = self::expand(trim(rtrim(trim((string)$q), ';')));
             if (!preg_match('/^(SELECT|WITH)\b/i', $sql) || strpos($sql, ';') !== false || ($b = self::mentionsBlocked($sql)) !== null) {
                 $out .= "\n-- $sql\n(no permesa)\n";
                 continue;
@@ -93,7 +93,7 @@ final class DataAssistant
         $clean = [];
         $errors = [];
         foreach (array_slice($ops, 0, self::MAX_STATEMENTS) as $i => $op) {
-            $sql = trim(rtrim(trim((string)(is_array($op) ? ($op['sql'] ?? '') : $op)), ';'));
+            $sql = self::expand(trim(rtrim(trim((string)(is_array($op) ? ($op['sql'] ?? '') : $op)), ';')));
             $desc = trim((string)(is_array($op) ? ($op['description'] ?? '') : ''));
             $n = $i + 1;
             if ($sql === '') {
@@ -245,22 +245,37 @@ final class DataAssistant
         }
     }
 
-    /** Explicació de com saber qui està convocada a un esdeveniment (per a la IA). */
-    public static function rosterHint(): string
-    {
-        return <<<'TXT'
-Qui està convocada a un esdeveniment e (taula events) — jugadora p (taula players):
-  p.active = 1 AND (
+    /** Condició SQL «la jugadora p està convocada a l'esdeveniment e» (per a la drecera {CONVOCADA}). */
+    private const ROSTER = <<<'SQL'
+(p.active = 1 AND (
     ( ( EXISTS (SELECT 1 FROM event_players ep WHERE ep.event_id = e.id AND ep.player_id = p.id)
         OR (NOT EXISTS (SELECT 1 FROM event_players ep0 WHERE ep0.event_id = e.id) AND e.team_id IS NOT NULL
             AND EXISTS (SELECT 1 FROM team_players tp WHERE tp.player_id = p.id AND tp.team_id = e.team_id AND tp.left_at IS NULL))
-        OR (NOT EXISTS (SELECT 1 FROM event_players ep0 WHERE ep0.event_id = e.id) AND e.team_id IS NULL
-            AND EXISTS (SELECT 1 FROM team_players tp JOIN event_teams et ON et.team_id = tp.team_id AND et.event_id = e.id
-                        WHERE tp.player_id = p.id AND tp.left_at IS NULL)) )
+        OR (NOT EXISTS (SELECT 1 FROM event_players ep1 WHERE ep1.event_id = e.id) AND e.team_id IS NULL
+            AND EXISTS (SELECT 1 FROM team_players tp2 JOIN event_teams et ON et.team_id = tp2.team_id AND et.event_id = e.id
+                        WHERE tp2.player_id = p.id AND tp2.left_at IS NULL)) )
       AND NOT EXISTS (SELECT 1 FROM event_roster_changes rc WHERE rc.event_id = e.id AND rc.player_id = p.id AND rc.`change` = 'treta') )
     OR EXISTS (SELECT 1 FROM event_roster_changes rc2 WHERE rc2.event_id = e.id AND rc2.player_id = p.id AND rc2.`change` = 'afegida') )
   AND NOT EXISTS (SELECT 1 FROM player_absences pa WHERE pa.player_id = p.id AND pa.starts_on <= DATE(e.starts_at)
-                  AND (pa.ends_on IS NULL OR pa.ends_on >= DATE(e.starts_at)))   -- les jugadores de baixa no compten
+                  AND (pa.ends_on IS NULL OR pa.ends_on >= DATE(e.starts_at))))
+SQL;
+
+    public static function expand(string $sql): string
+    {
+        return (string)preg_replace('/\{\s*CONVOCADA\s*\}/i', str_replace(["\n", '  '], ' ', self::ROSTER), $sql);
+    }
+
+    /** Explicació per a la IA de com treballar amb convocatòries i assistència. */
+    public static function rosterHint(): string
+    {
+        return <<<'TXT'
+DRECERA {CONVOCADA}: per saber si la jugadora p (taula players) està convocada a l'esdeveniment e (taula events),
+escriu literalment {CONVOCADA} dins del WHERE (l'app la substitueix per la condició completa: té en compte equips,
+llistes de jugadores, canvis puntuals i jugadores de baixa). Fes servir SEMPRE els àlies e i p. No escriguis tu aquesta condició.
+Exemple — marcar presents totes les convocades dels esdeveniments ja passats que no tenien llista:
+  INSERT IGNORE INTO attendance (event_id, player_id, status, recorded_at)
+  SELECT e.id, p.id, 'present', NOW() FROM events e JOIN players p
+  WHERE e.starts_at <= NOW() AND {CONVOCADA}
 Assistència: taula attendance (event_id, player_id, status 'present'|'absent'|'justificat'|'retard', recorded_at, recorded_by),
 amb clau única (event_id, player_id): per marcar-la fes INSERT ... SELECT ... ON DUPLICATE KEY UPDATE status = VALUES(status).
 Si no et diuen el contrari, no sobreescriguis llistes que ja s'havien passat (fes servir INSERT IGNORE).
