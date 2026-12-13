@@ -8,11 +8,16 @@ $data = $stored['data'];
 $id = (int)$item['id'];
 ?>
 <article class="panel ai-item is-<?= e($status) ?>" id="ia-<?= $id ?>">
-  <header class="ai-item-head">
-    <p class="ai-prompt"><?= nl2br(e((string)$item['prompt'])) ?></p>
+ <details class="ai-item-fold"<?= $status === 'proposta' ? ' open' : '' ?>>
+  <summary class="ai-item-head">
+    <span class="ai-item-title">
+      <span class="ai-prompt"><?= e((string)$item['prompt']) ?></span>
+      <span class="ai-when muted small"><?= e(ago((string)$item['created_at'])) ?></span>
+    </span>
     <span class="ai-badge is-<?= e($status) ?>"><?= e($labels[$status] ?? $status) ?></span>
-  </header>
-  <p class="ai-when muted small"><?= e(ago((string)$item['created_at'])) ?><?php if ((int)($item['tokens'] ?? 0) > 0): ?> · <?= e(number_format((int)$item['tokens'], 0, ',', '.')) ?> tokens<?php endif; ?></p>
+    <?= icon('chevron-down', 'icon icon-sm ai-chevron') ?>
+  </summary>
+  <div class="ai-item-body">
   <?php if (!empty($item['summary'])): ?>
     <div class="ai-summary"><span class="ai-summary-icon"><?= icon('sparkles', 'icon icon-sm') ?></span><p><?= nl2br(e((string)$item['summary'])) ?></p></div>
   <?php endif; ?>
@@ -64,4 +69,7 @@ $id = (int)$item['id'];
       <button class="btn" type="submit"><?= icon('send', 'icon icon-sm') ?></button>
     </form>
   <?php endif; ?>
+    <?php if ((int)($item['tokens'] ?? 0) > 0): ?><p class="ai-tokens muted small"><?= e(number_format((int)$item['tokens'], 0, ',', '.')) ?> tokens</p><?php endif; ?>
+  </div>
+ </details>
 </article>
