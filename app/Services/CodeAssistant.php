@@ -135,12 +135,24 @@ Arquitectura:
 - Base de dades: per canviar l'estructura, crea un fitxer NOU database/migrations/NNN_nom.php que retorni un array de sentències SQL
   (s'aplica sol en la següent càrrega). El següent número és {next}. Fes servir IF NOT EXISTS / IF EXISTS quan es pugui.
 - Textos de la interfície en català.
-TXT, ['{icons}' => $icons, '{next}' => $next]);
+
+MOLT IMPORTANT — qui t'escriu són entrenadors/coordinadors que NO saben programar:
+- Si et demanen fer alguna cosa amb les DADES (marcar assistència, crear/modificar/eliminar jugadores, entrenaments,
+  equips, absències, exercicis…), FES-HO DIRECTAMENT amb sentències SQL a "data". NO creïs pantalles, botons ni codi nou per fer-ho.
+- Només toca el codi ("changes") si et demanen canviar com és o com funciona l'aplicació (disseny, textos, apartats nous…).
+- Avui és {today}.
+
+Base de dades (MySQL/MariaDB):
+{schema}
+
+{roster}
+TXT, ['{icons}' => $icons, '{next}' => $next, '{today}' => date('Y-m-d (l)'),
+            '{schema}' => DataAssistant::schema(), '{roster}' => DataAssistant::rosterHint()]);
     }
 
     /**
      * Pas 1: la IA decideix quins fitxers ha de llegir.
-     * @return array{files:array<int,string>,question:string}
+     * @return array{files:array<int,string>,queries:array<int,string>,question:string}
      */
     public static function plan(string $prompt, string $history): array
     {
@@ -148,9 +160,11 @@ TXT, ['{icons}' => $icons, '{next}' => $next]);
             ['role' => 'system', 'content' => self::guide() . "\n\nFitxers del projecte:\n" . self::tree()],
             ['role' => 'user', 'content' => ($history !== '' ? "Canvis fets abans amb l'assistent:\n$history\n\n" : '')
                 . "Petició de l'admin:\n$prompt\n\n"
-                . "Abans de proposar res, digues quins fitxers necessites llegir (els que modificaràs i els que et serveixin d'exemple; màxim 10).\n"
-                . "Si la petició no té res a veure amb l'aplicació o és impossible d'entendre, posa una pregunta curta a \"question\".\n"
-                . 'Respon NOMÉS amb JSON: {"files": ["ruta/relativa.php", ...], "question": ""}'],
+                . "Abans de proposar res, digues què necessites mirar:\n"
+                . "- \"files\": fitxers de codi que has de llegir (només si cal tocar el codi; màxim 10; pot ser buit).\n"
+                . "- \"queries\": consultes SELECT per veure dades que necessitis abans de fer canvis de dades (màxim 5; pot ser buit).\n"
+                . "Si la petició és impossible d'entendre, posa una pregunta curta a \"question\".\n"
+                . 'Respon NOMÉS amb JSON: {"files": [], "queries": [], "question": ""}'],
         ], 1500);
         $files = [];
         foreach ((array)($res['files'] ?? []) as $f) {
@@ -159,16 +173,18 @@ TXT, ['{icons}' => $icons, '{next}' => $next]);
                 $files[] = $p;
             }
         }
-        return ['files' => array_slice($files, 0, 12), 'question' => trim((string)($res['question'] ?? ''))];
+        $queries = array_values(array_filter(array_map('strval', (array)($res['queries'] ?? [])), static fn($q) => trim($q) !== ''));
+        return ['files' => array_slice($files, 0, 12), 'queries' => array_slice($queries, 0, 5), 'question' => trim((string)($res['question'] ?? ''))];
     }
 
     /**
      * Pas 2: la IA proposa els canvis. Si la proposta no es pot aplicar,
      * se li torna una vegada amb els errors perquè la corregeixi.
      * @param array<int,string> $files
-     * @return array{summary:string,changes:array,computed:array,errors:array<int,string>}
+     * @param array<int,string> $queries
+     * @return array{summary:string,changes:array,data:array,computed:array,errors:array<int,string>}
      */
-    public static function propose(string $prompt, array $files, string $history): array
+    public static function propose(string $prompt, array $files, array $queries, string $history): array
     {
         $context = '';
         foreach ($files as $f) {
@@ -182,12 +198,16 @@ TXT, ['{icons}' => $icons, '{next}' => $next]);
         $messages = [
             ['role' => 'system', 'content' => self::guide() . "\n\nFitxers del projecte:\n" . self::tree()],
             ['role' => 'user', 'content' => ($history !== '' ? "Canvis fets abans amb l'assistent:\n$history\n\n" : '')
-                . "Contingut actual dels fitxers rellevants:\n$context\n\n"
+                . ($context !== '' ? "Contingut actual dels fitxers rellevants:\n$context\n\n" : '')
+                . ($queries ? "Resultat de les consultes que has demanat:\n" . DataAssistant::runQueries($queries) . "\n\n" : '')
                 . "Petició de l'admin:\n$prompt\n\n"
                 . <<<TXT
-Proposa els canvis mínims necessaris, seguint l'estil del codi existent. Respon NOMÉS amb JSON amb aquest format:
+Fes el que et demanen amb els canvis mínims necessaris. Respon NOMÉS amb JSON amb aquest format:
 {
-  "summary": "Explicació curta en català, per a algú que no programa, del que canviarà a la pàgina",
+  "summary": "Explicació curta i senzilla en català, per a algú que no sap res de programació, del que passarà (sense parlar de codi, SQL ni fitxers)",
+  "data": [
+    {"description": "què fa aquesta sentència, en paraules senzilles", "sql": "UNA sola sentència INSERT/UPDATE/DELETE"}
+  ],
   "changes": [
     {"path": "ruta/existent.php", "action": "edit", "edits": [{"search": "text EXACTE que ja hi ha al fitxer", "replace": "text nou"}]},
     {"path": "ruta/nova.php", "action": "create", "content": "contingut complet del fitxer nou"},
@@ -198,23 +218,27 @@ Regles:
 - A "edit", cada "search" s'ha de copiar exactament del fitxer (espais i salts de línia inclosos) i ha d'aparèixer UNA sola vegada:
   inclou-hi prou línies del voltant perquè sigui únic, però no copiïs el fitxer sencer.
 - No toquis els fitxers marcats [protegit].
-- Si la petició no es pot fer o no cal cap canvi, deixa "changes" buit i explica-ho a "summary".
+- Canvis de dades → "data" (i "changes" buit). Canvis de com és l'app → "changes". Si cal, pots fer servir els dos.
+- Si la petició no es pot fer o no cal cap canvi, deixa "data" i "changes" buits i explica-ho a "summary".
 TXT],
         ];
         $res = DeepSeek::json($messages, 8000);
         $check = self::compute((array)($res['changes'] ?? []));
-        if ($check['errors']) {
+        $data = DataAssistant::check((array)($res['data'] ?? []));
+        if ($check['errors'] || $data['errors']) {
             $messages[] = ['role' => 'assistant', 'content' => (string)json_encode($res, JSON_UNESCAPED_UNICODE)];
-            $messages[] = ['role' => 'user', 'content' => "Aquesta proposta no es pot aplicar:\n- " . implode("\n- ", $check['errors'])
+            $messages[] = ['role' => 'user', 'content' => "Aquesta proposta no es pot aplicar:\n- " . implode("\n- ", array_merge($check['errors'], $data['errors']))
                 . "\nCorregeix-la i torna a respondre NOMÉS amb el JSON complet."];
             $res = DeepSeek::json($messages, 8000);
             $check = self::compute((array)($res['changes'] ?? []));
+            $data = DataAssistant::check((array)($res['data'] ?? []));
         }
         return [
             'summary'  => trim((string)($res['summary'] ?? '')),
             'changes'  => (array)($res['changes'] ?? []),
+            'data'     => $data['ops'],
             'computed' => $check['computed'],
-            'errors'   => $check['errors'],
+            'errors'   => array_merge($check['errors'], $data['errors']),
         ];
     }
 

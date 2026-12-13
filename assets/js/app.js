@@ -443,11 +443,11 @@
         .then(function (d) { if (!d.ok) throw new Error(d.error || 'Error desconegut'); return d; });
     };
     busy(true);
-    say('<span class="ai-spinner"></span> L\'assistent està llegint la petició…');
+    say('<span class="ai-spinner"></span> L\'assistent està mirant què cal fer…');
     var base = form.getAttribute('action');
     post(base, new FormData(form)).then(function (d) {
       if (d.question) { say(esc(d.question), 'is-question'); busy(false); return; }
-      say('<span class="ai-spinner"></span> Escrivint la proposta… <span class="muted small">(revisant ' + d.files.length + ' fitxer' + (d.files.length === 1 ? '' : 's') + ', pot trigar un minut)</span>');
+      say('<span class="ai-spinner"></span> Preparant-ho… <span class="muted small">(pot trigar un minut)</span>');
       var fd = new FormData(); fd.append('_csrf', csrf);
       return post(base.replace(/\/peticio$/, '/' + d.id + '/proposa'), fd).then(function (r) {
         var tmp = document.createElement('div'); tmp.innerHTML = r.html;

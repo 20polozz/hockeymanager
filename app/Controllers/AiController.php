@@ -10,6 +10,7 @@ use App\Core\View;
 use App\Repositories\ActivityLog;
 use App\Repositories\Settings;
 use App\Services\CodeAssistant;
+use App\Services\DataAssistant;
 use App\Services\DeepSeek;
 
 /**
@@ -69,14 +70,14 @@ final class AiController extends Controller
                 throw new \RuntimeException('La petició és massa llarga.');
             }
             $plan = CodeAssistant::plan($prompt, CodeAssistant::history());
-            if ($plan['question'] !== '' && !$plan['files']) {
+            if ($plan['question'] !== '' && !$plan['files'] && !$plan['queries']) {
                 return ['question' => $plan['question']];
             }
             Database::query(
                 "INSERT INTO ai_changes (user_id, prompt, files, tokens, status, created_at) VALUES (?, ?, ?, ?, 'pensant', ?)",
-                [Auth::id(), $prompt, json_encode($plan['files']), DeepSeek::$tokens, date('Y-m-d H:i:s')]
+                [Auth::id(), $prompt, json_encode(['files' => $plan['files'], 'queries' => $plan['queries']], JSON_UNESCAPED_UNICODE), DeepSeek::$tokens, date('Y-m-d H:i:s')]
             );
-            return ['id' => (int)Database::pdo()->lastInsertId(), 'files' => $plan['files']];
+            return ['id' => (int)Database::pdo()->lastInsertId(), 'files' => $plan['files'], 'queries' => count($plan['queries'])];
         });
     }
 
@@ -89,15 +90,17 @@ final class AiController extends Controller
                 throw new \RuntimeException('Aquesta petició ja no està pendent.');
             }
             try {
-                $res = CodeAssistant::propose((string)$row['prompt'], (array)json_decode((string)$row['files'], true), CodeAssistant::history());
+                $need = (array)json_decode((string)$row['files'], true);
+                $res = CodeAssistant::propose((string)$row['prompt'], (array)($need['files'] ?? []), (array)($need['queries'] ?? []), CodeAssistant::history());
             } catch (\Throwable $e) {
                 Database::query("DELETE FROM ai_changes WHERE id = ?", [$id]);
                 throw $e;
             }
-            $status = $res['errors'] ? 'error' : ($res['computed'] ? 'proposta' : 'resposta');
+            $status = $res['errors'] ? 'error' : (($res['computed'] || $res['data']) ? 'proposta' : 'resposta');
+            $store = ['files' => $res['changes'], 'data' => array_map(static fn($o) => ['sql' => $o['sql'], 'description' => $o['description'], 'rows' => $o['rows']], $res['data'])];
             Database::query(
                 'UPDATE ai_changes SET summary = ?, changes = ?, errors = ?, status = ?, tokens = tokens + ? WHERE id = ?',
-                [$res['summary'], json_encode($res['changes'], JSON_UNESCAPED_UNICODE), $res['errors'] ? implode("\n", $res['errors']) : null, $status, DeepSeek::$tokens, $id]
+                [$res['summary'], json_encode($store, JSON_UNESCAPED_UNICODE), $res['errors'] ? implode("\n", $res['errors']) : null, $status, DeepSeek::$tokens, $id]
             );
             return ['html' => View::partial('pages/ai/_item', ['item' => $this->find($id)])];
         });
@@ -110,13 +113,22 @@ final class AiController extends Controller
             flash('error', 'Aquesta proposta ja no es pot aplicar.');
             redirect('/ia');
         }
-        $check = CodeAssistant::compute((array)json_decode((string)$row['changes'], true));
-        if ($check['errors'] || !$check['computed']) {
-            flash('error', "No s'ha aplicat: els fitxers han canviat des de la proposta. Torna a demanar-ho. " . implode(' ', $check['errors']));
+        $stored = self::stored($row);
+        $check = CodeAssistant::compute($stored['files']);
+        $data = DataAssistant::check($stored['data']);
+        if ($check['errors'] || $data['errors'] || (!$check['computed'] && !$data['ops'])) {
+            flash('error', "No s'ha aplicat: les coses han canviat des de la proposta. Torna a demanar-ho.");
             redirect('/ia');
         }
+        $backup = ['files' => [], 'data' => []];
         try {
-            $backup = CodeAssistant::apply($check['computed']);
+            $backup['files'] = CodeAssistant::apply($check['computed']);
+            try {
+                $backup['data'] = $data['ops'] ? DataAssistant::apply($data['ops']) : [];
+            } catch (\Throwable $e) {
+                CodeAssistant::restore($backup['files']);
+                throw $e;
+            }
         } catch (\Throwable $e) {
             flash('error', "No s'ha pogut aplicar: " . $e->getMessage());
             redirect('/ia');
@@ -126,7 +138,7 @@ final class AiController extends Controller
             [json_encode($backup, JSON_UNESCAPED_UNICODE), date('Y-m-d H:i:s'), $id]
         );
         ActivityLog::add('ai', 'Assistent IA: ' . mb_substr((string)$row['prompt'], 0, 200));
-        flash('success', 'Canvis aplicats. Si alguna cosa no va bé, prem «Desfés».');
+        flash('success', 'Fet! Si alguna cosa no està bé, prem «Desfés» i tot tornarà a estar com abans.');
         redirect('/ia');
     }
 
@@ -142,14 +154,19 @@ final class AiController extends Controller
             flash('error', 'Primer has de desfer els canvis més nous (els de dalt).');
             redirect('/ia');
         }
+        $backup = (array)json_decode((string)$row['backup'], true);
+        if (!array_key_exists('files', $backup) && !array_key_exists('data', $backup)) {
+            $backup = ['files' => $backup, 'data' => []]; // format antic
+        }
         try {
-            CodeAssistant::restore((array)json_decode((string)$row['backup'], true));
+            DataAssistant::restore((array)$backup['data']);
+            CodeAssistant::restore((array)$backup['files']);
         } catch (\Throwable $e) {
             flash('error', "No s'ha pogut desfer: " . $e->getMessage());
             redirect('/ia');
         }
         Database::query("UPDATE ai_changes SET status = 'desfeta' WHERE id = ?", [$id]);
-        flash('success', 'Canvi desfet: els fitxers tornen a estar com abans.');
+        flash('success', 'Desfet: tot torna a estar com abans.');
         redirect('/ia');
     }
 
@@ -163,6 +180,16 @@ final class AiController extends Controller
     }
 
     // ------------------------------------------------------------------
+
+    /** @return array{files:array,data:array} */
+    public static function stored(array $row): array
+    {
+        $c = (array)json_decode((string)($row['changes'] ?? '[]'), true);
+        if (!array_key_exists('files', $c) && !array_key_exists('data', $c)) {
+            return ['files' => $c, 'data' => []]; // format antic
+        }
+        return ['files' => (array)($c['files'] ?? []), 'data' => (array)($c['data'] ?? [])];
+    }
 
     /** @return array<string,mixed>|null */
     private function find(int $id): ?array

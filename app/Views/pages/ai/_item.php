@@ -2,8 +2,9 @@
 /** @var array $item */
 $status = (string)$item['status'];
 $labels = ['proposta' => 'Pendent de revisar', 'aplicada' => 'Aplicat', 'desfeta' => 'Desfet', 'error' => 'No es pot aplicar', 'resposta' => 'Resposta'];
-$changes = (array)json_decode((string)($item['changes'] ?? '[]'), true);
-$actions = ['edit' => 'Modifica', 'create' => 'Crea', 'delete' => 'Elimina'];
+$stored = App\Controllers\AiController::stored($item);
+$files = $stored['files'];
+$data = $stored['data'];
 $id = (int)$item['id'];
 ?>
 <article class="panel ai-item is-<?= e($status) ?>" id="ia-<?= $id ?>">
@@ -19,22 +20,15 @@ $id = (int)$item['id'];
     <div class="alert alert-error small"><?= nl2br(e((string)$item['errors'])) ?></div>
   <?php endif; ?>
 
-  <?php if ($changes): ?>
-    <details class="ai-files"<?= $status === 'proposta' ? ' open' : '' ?>>
-      <summary><?= count($changes) ?> fitxer<?= count($changes) === 1 ? '' : 's' ?> afectat<?= count($changes) === 1 ? '' : 's' ?> <span class="muted small">(per a qui en sap de codi)</span></summary>
-      <?php foreach ($changes as $c): ?>
-        <div class="ai-file">
-          <div class="ai-file-name"><span class="ai-act is-<?= e((string)($c['action'] ?? '')) ?>"><?= e($actions[$c['action'] ?? ''] ?? (string)($c['action'] ?? '')) ?></span> <code><?= e((string)($c['path'] ?? '')) ?></code></div>
-          <?php if (($c['action'] ?? '') === 'create'): ?>
-            <pre class="ai-diff"><code class="ai-add"><?= e(mb_substr((string)($c['content'] ?? ''), 0, 6000)) ?></code></pre>
-          <?php elseif (($c['action'] ?? '') === 'edit'): ?>
-            <?php foreach ((array)($c['edits'] ?? []) as $ed): ?>
-              <pre class="ai-diff"><code class="ai-del"><?= e((string)($ed['search'] ?? '')) ?></code><code class="ai-add"><?= e((string)($ed['replace'] ?? '')) ?></code></pre>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </div>
+  <?php if ($data || $files): ?>
+    <ul class="ai-effects">
+      <?php foreach ($data as $op): ?>
+        <li><?= icon('check', 'icon icon-sm') ?><span><?= e((string)($op['description'] ?: 'Canvi de dades')) ?><?php if (isset($op['rows'])): ?> <em><?= (int)$op['rows'] === 1 ? '1 registre' : e(number_format((int)$op['rows'], 0, ',', '.')) . ' registres' ?></em><?php endif; ?></span></li>
       <?php endforeach; ?>
-    </details>
+      <?php if ($files): ?>
+        <li><?= icon('settings', 'icon icon-sm') ?><span>Canvia com es veu o funciona l'app<?= count($files) > 1 ? ' (' . count($files) . ' parts)' : '' ?></span></li>
+      <?php endif; ?>
+    </ul>
   <?php endif; ?>
 
   <div class="ai-actions">
@@ -44,7 +38,7 @@ $id = (int)$item['id'];
     <?php endif; ?>
     <?php if ($status === 'aplicada'): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/desfes')) ?>"><?= csrf_field() ?>
-        <button class="btn" type="submit"><?= icon('undo', 'icon icon-sm') ?> Desfés</button></form>
+        <button class="btn ai-undo" type="submit"><?= icon('undo', 'icon icon-sm') ?> Desfés</button></form>
     <?php endif; ?>
     <?php if (in_array($status, ['proposta', 'error', 'resposta'], true)): ?>
       <form method="post" action="<?= e(url('/ia/' . $id . '/descarta')) ?>"><?= csrf_field() ?>

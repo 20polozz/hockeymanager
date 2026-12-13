@@ -27,7 +27,11 @@ if (!is_array($config) || empty($config['install_key'])) {
                 $msg = 'No hi ha cap canvi de l\'assistent per desfer.';
             } else {
                 $protected = ['config.php', 'config.example.php', 'index.php', 'rescat.php', '.htaccess'];
-                foreach ((array)json_decode((string)$row['backup'], true) as $path => $content) {
+                $backup = (array)json_decode((string)$row['backup'], true);
+                if (array_key_exists('files', $backup) || array_key_exists('data', $backup)) {
+                    $backup = (array)($backup['files'] ?? []); // aquí només es restauren els fitxers
+                }
+                foreach ($backup as $path => $content) {
                     $path = ltrim(str_replace('\\', '/', (string)$path), '/');
                     if ($path === '' || strpos($path, '..') !== false || in_array($path, $protected, true) || strncmp($path, 'uploads/', 8) === 0) {
                         continue;
