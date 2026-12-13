@@ -1,8 +1,8 @@
 <?php
-/** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items @var array|null $balance */
+/** @var bool $configured @var bool $fromConfig @var string $keyHint @var string $model @var array $items @var array|null $balance @var int $limit @var int $total @var int $appliedAll @var int $spent */
 use App\Services\DeepSeek;
 
-$applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicada'));
+$applied = $appliedAll;
 ?>
 <div class="ai-page">
   <div class="ai-main">
@@ -33,16 +33,19 @@ $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicad
       <div class="ai-progress" data-ai-progress hidden role="status" aria-live="polite"></div>
     </section>
 
-    <section class="ai-history">
+    <section class="ai-history" id="historial">
       <div class="ai-history-head">
         <h3>Historial</h3>
-        <?php if ($items): ?><span class="muted small"><?= count($items) ?> petici<?= count($items) === 1 ? 'ó' : 'ons' ?> · <?= $applied ?> aplicad<?= $applied === 1 ? 'a' : 'es' ?></span><?php endif; ?>
+        <?php if ($items): ?><span class="muted small"><?= $total ?> petici<?= $total === 1 ? 'ó' : 'ons' ?> · <?= $applied ?> aplicad<?= $applied === 1 ? 'a' : 'es' ?></span><?php endif; ?>
       </div>
       <div class="ai-list" data-ai-list>
         <?php foreach ($items as $item): ?>
           <?= App\Core\View::partial('pages/ai/_item', ['item' => $item]) ?>
         <?php endforeach; ?>
       </div>
+      <?php if ($total > count($items)): ?>
+        <a class="btn ai-more" href="<?= e(url('/ia', ['n' => $limit + 10])) ?>#historial"><?= icon('chevron-down', 'icon icon-sm') ?> Mostra'n més <span class="muted small">(<?= $total - count($items) ?> més antigues)</span></a>
+      <?php endif; ?>
       <?php if (!$items): ?>
         <div class="ai-empty" data-ai-empty>
           <?= icon('sparkles', 'icon') ?>
@@ -81,7 +84,7 @@ $applied = count(array_filter($items, static fn($i) => $i['status'] === 'aplicad
         <?php endif; ?>
         <dl class="ai-config-info">
           <div><dt>Clau</dt><dd><code><?= e($keyHint) ?></code><?= $fromConfig ? ' <span class="muted small">(config.php)</span>' : '' ?></dd></div>
-          <?php $spent = array_sum(array_map(static fn($i) => (int)($i['tokens'] ?? 0), $items)); if ($spent > 0): ?>
+          <?php if ($spent > 0): ?>
             <div><dt>Gastat (historial)</dt><dd><?= e(number_format($spent, 0, ',', '.')) ?> tokens</dd></div>
           <?php endif; ?>
           <div><dt>Model</dt><dd><?= e(trim(explode('(', DeepSeek::MODELS[$model])[0])) ?></dd></div>

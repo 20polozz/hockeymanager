@@ -1222,6 +1222,7 @@ form[data-live] button:disabled { opacity: .4; }
 .ai-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ai-list { display: grid; gap: 14px; }
 .ai-list .panel { margin: 0; }
+.ai-more { display: flex; justify-content: center; gap: 6px; margin-top: 14px; width: 100%; }
 .ai-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 34px 20px; border: 2px dashed var(--border); border-radius: 18px; color: var(--muted); }
 .ai-empty .icon { width: 28px; height: 28px; color: #818cf8; }
 .ai-empty p { margin: 0; color: var(--text); }

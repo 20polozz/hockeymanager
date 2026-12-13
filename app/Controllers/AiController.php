@@ -21,7 +21,12 @@ final class AiController extends Controller
 {
     public function index(): void
     {
+        $limit = max(10, min(500, (int)($_GET['n'] ?? 10)));
         $this->view('pages/ai/index', [
+            'limit'      => $limit,
+            'total'      => (int)Database::value("SELECT COUNT(*) FROM ai_changes WHERE status <> 'pensant'"),
+            'spent'      => (int)Database::value('SELECT COALESCE(SUM(tokens), 0) FROM ai_changes'),
+            'appliedAll' => (int)Database::value("SELECT COUNT(*) FROM ai_changes WHERE status = 'aplicada'"),
             'pageTitle'  => 'Assistent IA',
             'activeNav'  => 'ai',
             'configured' => DeepSeek::configured(),
@@ -29,7 +34,7 @@ final class AiController extends Controller
             'keyHint'    => DeepSeek::keyHint(),
             'model'      => DeepSeek::model(),
             'balance'    => DeepSeek::balance(),
-            'items'      => Database::all("SELECT * FROM ai_changes WHERE status <> 'pensant' ORDER BY id DESC LIMIT 30"),
+            'items'      => Database::all("SELECT * FROM ai_changes WHERE status <> 'pensant' ORDER BY id DESC LIMIT " . $limit),
         ]);
     }
 
